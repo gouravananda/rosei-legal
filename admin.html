@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rosei Admin (ରୋଷେଇ) - Recipe & Photo Manager</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #FFF8F5; color: #222; max-width: 860px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    h1, h2 { color: #D84315; margin-top: 0; }
+    input, select, textarea { width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { background: #D84315; color: #fff; border: none; padding: 11px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button.sec { background: #4E342E; }
+    button.del { background: #C62828; padding: 6px 12px; font-size: 12px; }
+    .item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
+    .hidden { display: none; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>🍲 Rosei Admin Dashboard (ରୋଷେଇ)</h1>
+
+  <div id="loginBox" class="card">
+    <h2>Admin Login</h2>
+    <input id="email" type="email" value="gouravananda@gmail.com" placeholder="Admin Email">
+    <input id="pass" type="password" placeholder="Admin Password">
+    <button onclick="login()">Sign In</button>
+    <p id="authMsg" style="color:#C62828;"></p>
+  </div>
+
+  <div id="adminBox" class="hidden">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+      <span id="userLabel" style="font-weight:600;"></span>
+      <button class="sec" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="card">
+      <h2 id="formTitle">Add / Update Odia Recipe</h2>
+      <input type="hidden" id="editId">
+      <div class="row">
+        <div><label>English Dish Name</label><input id="en" placeholder="e.g., Odia Dalma"></div>
+        <div><label>Odia Dish Name (ଓଡ଼ିଆ ନାମ)</label><input id="or" placeholder="e.g., ଓଡ଼ିଆ ଡାଲମା"></div>
+      </div>
+      <div class="row">
+        <div><label>Region</label><select id="reg"><option>Western</option><option>Coastal</option><option>Temple</option></select></div>
+        <div><label>Category</label><select id="cat"><option>Staples</option><option>Veg</option><option>Non-Veg</option><option>Sweets</option></select></div>
+      </div>
+      <div class="row">
+        <div><label>Diet</label><select id="veg"><option value="true">Pure Veg</option><option value="false">Non-Veg</option></select></div>
+        <div><label>Contains Onion/Garlic?</label><select id="og"><option value="false">No (Bina Piaja Rasuna)</option><option value="true">Yes</option></select></div>
+      </div>
+      <div class="row">
+        <div><label>Cooking Time (Minutes)</label><input id="mins" type="number" value="30"></div>
+        <div><label>Base Family Members</label><input id="base" type="number" value="4"></div>
+      </div>
+      <label>Dish Photo URL (Optional — paste direct HTTPS image link)</label>
+      <input id="img" placeholder="https://...">
+
+      <label>Ingredients (One per line: <code>English | Odia | Qty | Unit</code>)</label>
+      <textarea id="items" rows="4" placeholder="Toor Dal | ହରଡ଼ ଡାଲି | 1.0 | cup&#10;Desi Ghee | ଦେଶୀ ଘିଅ | 2.0 | tbsp"></textarea>
+
+      <label>Cooking Steps (One per line: <code>English Step | Odia Step | Timer Seconds</code>)</label>
+      <textarea id="steps" rows="4" placeholder="Boil dal and veggies with turmeric. | ଡାଲି ଓ ପରିବା ହଳଦୀ ଦେଇ ସିଝାନ୍ତୁ। | 600&#10;Temper with ghee and panch phoron. | ଘିଅ ଓ ପଞ୍ଚଫୁଟଣ ଛୁଙ୍କ ଦିଅନ୍ତୁ। | 120"></textarea>
+
+      <button onclick="saveRecipe()">Save &amp; Publish to App</button>
+      <button class="sec" onclick="clearForm()">Clear Form</button>
+      <p id="saveMsg" style="color:green;font-weight:600;"></p>
+    </div>
+
+    <div class="card">
+      <h2>Live Cloud Recipes (<span id="count">0</span>)</h2>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://gstatic.com";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAsLLw0FjzbcHXvvTRSk8VGaAuGIcr-D6E",
+      authDomain: "https://firebaseapp.com",
+      projectId: "rosei-51f29",
+      storageBucket: "rosei-51f29.firebasestorage.app",
+      messagingSenderId: "474955386474",
+      appId: "1:474955386474:web:d89a0d74152bca78680413"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.login = async () => {
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("email").value.trim(), document.getElementById("pass").value);
+      } catch (e) { document.getElementById("authMsg").textContent = e.message; }
+    };
+    window.logout = () => signOut(auth);
+
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById("loginBox").classList.toggle("hidden", !!user);
+      document.getElementById("adminBox").classList.toggle("hidden", !user);
+      if (user) {
+        document.getElementById("userLabel").textContent = "Logged in as: " + user.email;
+        onSnapshot(collection(db, "recipes"), (snap) => {
+          document.getElementById("count").textContent = snap.size;
+          const box = document.getElementById("list");
+          box.innerHTML = "";
+          snap.forEach((d) => {
+            const r = d.data();
+            const div = document.createElement("div");
+            div.className = "item";
+            div.innerHTML = `<div><strong>${r.or}</strong> (${r.en}) <small>• ${r.reg} • ${r.cat}</small></div>
+              <div><button class="sec" style="padding:6px 10px;font-size:12px;" onclick='editRec(${JSON.stringify(d.id)}, ${JSON.stringify(r)})'>Edit</button>
+              <button class="del" onclick="delRec('${d.id}')">Delete</button></div>`;
+            box.appendChild(div);
+          });
+        });
+      }
+    });
+
+    window.saveRecipe = async () => {
+      const en = document.getElementById("en").value.trim();
+      const or = document.getElementById("or").value.trim();
+      if (!en || !or) return alert("Please enter both English and Odia names.");
+      const id = document.getElementById("editId").value || en.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      const items = document.getElementById("items").value.trim().split("\n").filter(Boolean).map(line => {
+        const [iEn, iOr, q, u] = line.split("|").map(s => s.trim());
+        return { en: iEn || "", or: iOr || iEn || "", q: parseFloat(q) || 1, u: u || "pc" };
+      });
+      const steps = document.getElementById("steps").value.trim().split("\n").filter(Boolean).map(line => {
+        const [sEn, sOr, t] = line.split("|").map(s => s.trim());
+        return { en: sEn || "", or: sOr || sEn || "", t: parseInt(t) || 300 };
+      });
+      await setDoc(doc(db, "recipes", id), {
+        id, en, or,
+        reg: document.getElementById("reg").value,
+        cat: document.getElementById("cat").value,
+        veg: document.getElementById("veg").value === "true",
+        og: document.getElementById("og").value === "true",
+        mins: parseInt(document.getElementById("mins").value) || 30,
+        base: parseInt(document.getElementById("base").value) || 4,
+        img: document.getElementById("img").value.trim(),
+        items, steps
+      });
+      document.getElementById("saveMsg").textContent = "✅ Published '" + or + "' to Rosei!";
+      clearForm();
+    };
+
+    window.editRec = (id, r) => {
+      document.getElementById("editId").value = id;
+      document.getElementById("en").value = r.en || "";
+      document.getElementById("or").value = r.or || "";
+      document.getElementById("reg").value = r.reg || "Western";
+      document.getElementById("cat").value = r.cat || "Staples";
+      document.getElementById("veg").value = String(r.veg);
+      document.getElementById("og").value = String(r.og);
+      document.getElementById("mins").value = r.mins || 30;
+      document.getElementById("base").value = r.base || 4;
+      document.getElementById("img").value = r.img || "";
+      document.getElementById("items").value = (r.items || []).map(i => `${i.en} | ${i.or} | ${i.q} | ${i.u}`).join("\n");
+      document.getElementById("steps").value = (r.steps || []).map(s => `${s.en} | ${s.or} | ${s.t}`).join("\n");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.delRec = async (id) => { if (confirm("Delete this recipe?")) await deleteDoc(doc(db, "recipes", id)); };
+    window.clearForm = () => {
+      ["editId","en","or","img","items","steps"].forEach(k => document.getElementById(k).value = "");
+    };
+  </script>
+</body>
+</html>
