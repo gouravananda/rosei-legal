@@ -75,11 +75,12 @@
   </div>
 
     <script type="module">
-    const cdn = "https://" + "https://gstatic.com";
-    const { initializeApp } = await import(cdn + "firebase-app.js");
-    const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(cdn + "firebase-auth.js");
-    const { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } = await import(cdn + "firebase-firestore.js");
-    const firebaseConfig = {
+    const host = ["www", "gstatic", "com"].join(".");
+const cdn = "https://" + host + "/firebasejs/11.0.1/";
+const { initializeApp } = await import(cdn + "firebase-app.js");
+const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(cdn + "firebase-auth.js");
+const { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } = await import(cdn + "firebase-firestore.js");
+
       apiKey: "AIzaSyAsLLw0FjzbcHXvvTRSk8VGaAuGIcr-D6E",
       authDomain: "rosei-51f29." + "firebaseapp.com",
       projectId: "rosei-51f29",
