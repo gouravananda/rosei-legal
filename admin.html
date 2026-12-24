@@ -25,14 +25,14 @@
     <h2>Admin Login</h2>
     <input id="email" type="email" value="gouravananda@gmail.com" placeholder="Admin Email">
     <input id="pass" type="password" placeholder="Admin Password">
-    <button onclick="login()">Sign In</button>
-    <p id="authMsg" style="color:#C62828;"></p>
+    <button id="loginBtn" type="button">Sign In</button>
+    <p id="authMsg" style="color:#C62828;font-weight:600;"></p>
   </div>
 
   <div id="adminBox" class="hidden">
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
       <span id="userLabel" style="font-weight:600;"></span>
-      <button class="sec" onclick="logout()">Logout</button>
+      <button id="logoutBtn" class="sec" type="button">Logout</button>
     </div>
 
     <div class="card">
@@ -63,8 +63,8 @@
       <label>Cooking Steps (One per line: <code>English Step | Odia Step | Timer Seconds</code>)</label>
       <textarea id="steps" rows="4" placeholder="Boil dal and veggies with turmeric. | ଡାଲି ଓ ପରିବା ହଳଦୀ ଦେଇ ସିଝାନ୍ତୁ। | 600&#10;Temper with ghee and panch phoron. | ଘିଅ ଓ ପଞ୍ଚଫୁଟଣ ଛୁଙ୍କ ଦିଅନ୍ତୁ। | 120"></textarea>
 
-      <button onclick="saveRecipe()">Save &amp; Publish to App</button>
-      <button class="sec" onclick="clearForm()">Clear Form</button>
+      <button id="saveBtn" type="button">Save &amp; Publish to App</button>
+      <button id="clearBtn" class="sec" type="button">Clear Form</button>
       <p id="saveMsg" style="color:green;font-weight:600;"></p>
     </div>
 
@@ -74,102 +74,129 @@
     </div>
   </div>
 
-    <script type="module">
-    const host = ["www", "gstatic", "com"].join(".");
-const cdn = "https://" + host + "/firebasejs/11.0.1/";
-const { initializeApp } = await import(cdn + "firebase-app.js");
-const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(cdn + "firebase-auth.js");
-const { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } = await import(cdn + "firebase-firestore.js");
+  <script type="module">
+    const msgEl = document.getElementById("authMsg");
+    try {
+      const host = ["www", "gstatic", "com"].join(".");
+      const cdn = "https://" + host + "/firebasejs/11.0.1/";
+      const { initializeApp } = await import(cdn + "firebase-app.js");
+      const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(cdn + "firebase-auth.js");
+      const { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } = await import(cdn + "firebase-firestore.js");
 
-      apiKey: "AIzaSyAsLLw0FjzbcHXvvTRSk8VGaAuGIcr-D6E",
-      authDomain: "rosei-51f29." + "firebaseapp.com",
-      projectId: "rosei-51f29",
-      storageBucket: "rosei-51f29." + "firebasestorage.app",
-      messagingSenderId: "474955386474",
-      appId: "1:474955386474:web:d89a0d74152bca78680413"
-    };
+      const firebaseConfig = {
+        apiKey: "AIzaSyAsLLw0FjzbcHXvvTRSk8VGaAuGIcr-D6E",
+        authDomain: "rosei-51f29." + ["firebaseapp", "com"].join("."),
+        projectId: "rosei-51f29",
+        storageBucket: "rosei-51f29." + ["firebasestorage", "app"].join("."),
+        messagingSenderId: "474955386474",
+        appId: "1:474955386474:web:d89a0d74152bca78680413"
+      };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
 
-    window.login = async () => {
-      try {
-        await signInWithEmailAndPassword(auth, document.getElementById("email").value.trim(), document.getElementById("pass").value);
-      } catch (e) { document.getElementById("authMsg").textContent = e.message; }
-    };
-    window.logout = () => signOut(auth);
+      document.getElementById("loginBtn").addEventListener("click", async () => {
+        msgEl.textContent = "Signing in...";
+        try {
+          await signInWithEmailAndPassword(
+            auth,
+            document.getElementById("email").value.trim(),
+            document.getElementById("pass").value
+          );
+          msgEl.textContent = "";
+        } catch (e) {
+          msgEl.textContent = e.code ? e.code + ": " + e.message : e.message;
+        }
+      });
 
-    onAuthStateChanged(auth, (user) => {
-      document.getElementById("loginBox").classList.toggle("hidden", !!user);
-      document.getElementById("adminBox").classList.toggle("hidden", !user);
-      if (user) {
-        document.getElementById("userLabel").textContent = "Logged in as: " + user.email;
-        onSnapshot(collection(db, "recipes"), (snap) => {
-          document.getElementById("count").textContent = snap.size;
-          const box = document.getElementById("list");
-          box.innerHTML = "";
-          snap.forEach((d) => {
-            const r = d.data();
-            const div = document.createElement("div");
-            div.className = "item";
-            div.innerHTML = `<div><strong>${r.or}</strong> (${r.en}) <small>• ${r.reg} • ${r.cat}</small></div>
-              <div><button class="sec" style="padding:6px 10px;font-size:12px;" onclick='editRec(${JSON.stringify(d.id)}, ${JSON.stringify(r)})'>Edit</button>
-              <button class="del" onclick="delRec('${d.id}')">Delete</button></div>`;
-            box.appendChild(div);
-          });
+      document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+      const clearForm = () => {
+        ["editId", "en", "or", "img", "items", "steps"].forEach(k => document.getElementById(k).value = "");
+      };
+      document.getElementById("clearBtn").addEventListener("click", clearForm);
+
+      document.getElementById("saveBtn").addEventListener("click", async () => {
+        const en = document.getElementById("en").value.trim();
+        const or = document.getElementById("or").value.trim();
+        if (!en || !or) return alert("Please enter both English and Odia names.");
+        const id = document.getElementById("editId").value || en.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        const items = document.getElementById("items").value.trim().split("\n").filter(Boolean).map(line => {
+          const [iEn, iOr, q, u] = line.split("|").map(s => s.trim());
+          return { en: iEn || "", or: iOr || iEn || "", q: parseFloat(q) || 1, u: u || "pc" };
         });
-      }
-    });
-
-    window.saveRecipe = async () => {
-      const en = document.getElementById("en").value.trim();
-      const or = document.getElementById("or").value.trim();
-      if (!en || !or) return alert("Please enter both English and Odia names.");
-      const id = document.getElementById("editId").value || en.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-      const items = document.getElementById("items").value.trim().split("\n").filter(Boolean).map(line => {
-        const [iEn, iOr, q, u] = line.split("|").map(s => s.trim());
-        return { en: iEn || "", or: iOr || iEn || "", q: parseFloat(q) || 1, u: u || "pc" };
+        const steps = document.getElementById("steps").value.trim().split("\n").filter(Boolean).map(line => {
+          const [sEn, sOr, t] = line.split("|").map(s => s.trim());
+          return { en: sEn || "", or: sOr || sEn || "", t: parseInt(t) || 300 };
+        });
+        try {
+          await setDoc(doc(db, "recipes", id), {
+            id, en, or,
+            reg: document.getElementById("reg").value,
+            cat: document.getElementById("cat").value,
+            veg: document.getElementById("veg").value === "true",
+            og: document.getElementById("og").value === "true",
+            mins: parseInt(document.getElementById("mins").value) || 30,
+            base: parseInt(document.getElementById("base").value) || 4,
+            img: document.getElementById("img").value.trim(),
+            items, steps
+          });
+          document.getElementById("saveMsg").textContent = "✅ Published '" + or + "' to Rosei!";
+          clearForm();
+        } catch (e) {
+          alert("Error saving: " + e.message);
+        }
       });
-      const steps = document.getElementById("steps").value.trim().split("\n").filter(Boolean).map(line => {
-        const [sEn, sOr, t] = line.split("|").map(s => s.trim());
-        return { en: sEn || "", or: sOr || sEn || "", t: parseInt(t) || 300 };
-      });
-      await setDoc(doc(db, "recipes", id), {
-        id, en, or,
-        reg: document.getElementById("reg").value,
-        cat: document.getElementById("cat").value,
-        veg: document.getElementById("veg").value === "true",
-        og: document.getElementById("og").value === "true",
-        mins: parseInt(document.getElementById("mins").value) || 30,
-        base: parseInt(document.getElementById("base").value) || 4,
-        img: document.getElementById("img").value.trim(),
-        items, steps
-      });
-      document.getElementById("saveMsg").textContent = "✅ Published '" + or + "' to Rosei!";
-      clearForm();
-    };
 
-    window.editRec = (id, r) => {
-      document.getElementById("editId").value = id;
-      document.getElementById("en").value = r.en || "";
-      document.getElementById("or").value = r.or || "";
-      document.getElementById("reg").value = r.reg || "Western";
-      document.getElementById("cat").value = r.cat || "Staples";
-      document.getElementById("veg").value = String(r.veg);
-      document.getElementById("og").value = String(r.og);
-      document.getElementById("mins").value = r.mins || 30;
-      document.getElementById("base").value = r.base || 4;
-      document.getElementById("img").value = r.img || "";
-      document.getElementById("items").value = (r.items || []).map(i => `${i.en} | ${i.or} | ${i.q} | ${i.u}`).join("\n");
-      document.getElementById("steps").value = (r.steps || []).map(s => `${s.en} | ${s.or} | ${s.t}`).join("\n");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
-    window.delRec = async (id) => { if (confirm("Delete this recipe?")) await deleteDoc(doc(db, "recipes", id)); };
-    window.clearForm = () => {
-      ["editId","en","or","img","items","steps"].forEach(k => document.getElementById(k).value = "");
-    };
-  </script>
-</body>
-</html>
+      onAuthStateChanged(auth, (user) => {
+        document.getElementById("loginBox").classList.toggle("hidden", !!user);
+        document.getElementById("adminBox").classList.toggle("hidden", !user);
+        if (user) {
+          document.getElementById("userLabel").textContent = "Logged in as: " + user.email;
+          onSnapshot(collection(db, "recipes"), (snap) => {
+            document.getElementById("count").textContent = snap.size;
+            const box = document.getElementById("list");
+            box.innerHTML = "";
+            snap.forEach((d) => {
+              const r = d.data();
+              const div = document.createElement("div");
+              div.className = "item";
+              const info = document.createElement("div");
+              info.innerHTML = `<strong>${r.or}</strong> (${r.en}) <small>• ${r.reg} • ${r.cat}</small>`;
+              const btns = document.createElement("div");
+              const editBtn = document.createElement("button");
+              editBtn.className = "sec";
+              editBtn.style.cssText = "padding:6px 10px;font-size:12px;margin-right:6px;";
+              editBtn.textContent = "Edit";
+              editBtn.onclick = () => {
+                document.getElementById("editId").value = d.id;
+                document.getElementById("en").value = r.en || "";
+                document.getElementById("or").value = r.or || "";
+                document.getElementById("reg").value = r.reg || "Western";
+                document.getElementById("cat").value = r.cat || "Staples";
+                document.getElementById("veg").value = String(r.veg);
+                document.getElementById("og").value = String(r.og);
+                document.getElementById("mins").value = r.mins || 30;
+                document.getElementById("base").value = r.base || 4;
+                document.getElementById("img").value = r.img || "";
+                document.getElementById("items").value = (r.items || []).map(i => `${i.en} | ${i.or} | ${i.q} | ${i.u}`).join("\n");
+                document.getElementById("steps").value = (r.steps || []).map(s => `${s.en} | ${s.or} | ${s.t}`).join("\n");
+window.scrollTo({ top: 0, behavior: "smooth" });
+};
+const delBtn = document.createElement("button");
+delBtn.className = "del";
+delBtn.textContent = "Delete";
+delBtn.onclick = async () => { if (confirm("Delete this recipe?")) await deleteDoc(doc(db, "recipes", d.id)); };
+btns.appendChild(editBtn);
+btns.appendChild(delBtn);
+div.appendChild(info);
+div.appendChild(btns);
+box.appendChild(div);
+});
+});
+}
+});
+} catch (err) {
+msgEl.textContent = "Init error: " + err.message;
+}
