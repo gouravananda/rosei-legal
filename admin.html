@@ -74,16 +74,17 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
-    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://gstatic.com";
+    <script type="module">
+    const cdn = "https://" + "https://gstatic.com";
+    const { initializeApp } = await import(cdn + "firebase-app.js");
+    const { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(cdn + "firebase-auth.js");
+    const { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } = await import(cdn + "firebase-firestore.js");
 
     const firebaseConfig = {
       apiKey: "AIzaSyAsLLw0FjzbcHXvvTRSk8VGaAuGIcr-D6E",
-      authDomain: "https://firebaseapp.com",
+      authDomain: "rosei-51f29." + "firebaseapp.com",
       projectId: "rosei-51f29",
-      storageBucket: "rosei-51f29.firebasestorage.app",
+      storageBucket: "rosei-51f29." + "firebasestorage.app",
       messagingSenderId: "474955386474",
       appId: "1:474955386474:web:d89a0d74152bca78680413"
     };
